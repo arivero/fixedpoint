@@ -1,4 +1,4 @@
 # Ideas
 
-| id | title | status | tags | source_docs | blog_posts | path |
-| --- | --- | --- | --- | --- | --- | --- |
+| id | title | status | support | tags | source_docs | blog_posts | path |
+| --- | --- | --- | --- | --- | --- | --- | --- |

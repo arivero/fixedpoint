@@ -10,6 +10,8 @@ sources:
     locator: {{locator}}
     quote: ""
 projects: []
+# evidence: []     # attested roots, see docs/evidence.md
+# derivations: []  # admitted rules concluding this claim
 ---
 
 Atomic idea statement:

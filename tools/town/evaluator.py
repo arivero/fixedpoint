@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .evidence import build_certificate, describe, load_catalog
 from .frontmatter import load_markdown
 
 IDEA_ID_RE = re.compile(r"\bidea_\d{8}_[0-9a-f]{8}\b")
@@ -34,6 +35,14 @@ def evaluate_post(repo_root: Path, post_relpath: str) -> tuple[bool, list[str]]:
         if not (repo_root / "vault" / "owned" / did / "doc.md").exists() and not (repo_root / "vault" / "references" / did / "doc.md").exists():
             ok = False
             findings.append(f"Frontmatter references missing doc record: {did}")
+
+    # Lifecycle status and evidence support are reported side by side.
+    if idea_ids:
+        catalog = load_catalog(repo_root)
+        certificate = build_certificate(catalog)
+        for iid in idea_ids:
+            if iid in catalog.claims:
+                findings.append(f"{iid}: lifecycle status={catalog.lifecycle[iid]}, support={describe(certificate, iid)}")
 
     # Citation presence (weak heuristic)
     cited_ideas = set(IDEA_ID_RE.findall(body))

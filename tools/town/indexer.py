@@ -6,6 +6,7 @@ from typing import Any, Iterable
 
 import yaml
 
+from .evidence import CERTIFICATE_FILE, build_certificate, diff_states, load_catalog, read_certificate
 from .frontmatter import load_markdown
 from .text import md_table
 
@@ -81,6 +82,7 @@ def scan_ideas(repo_root: Path) -> list[dict[str, Any]]:
                 "sources": meta.get("sources", []) or [],
                 "projects": meta.get("projects", []) or meta.get("project_ids", []) or [],
                 "path": str(p.relative_to(repo_root)),
+                **{k: meta[k] for k in ("evidence", "derivations") if meta.get(k)},
             }
         )
     out.sort(key=lambda x: x.get("id", ""))
@@ -201,7 +203,7 @@ def write_documents_md(path: Path, documents: list[dict[str, Any]]) -> None:
     path.write_text("# Documents\n\n" + table, encoding="utf-8")
 
 
-def write_ideas_md(path: Path, ideas: list[dict[str, Any]], xref: dict[str, Any]) -> None:
+def write_ideas_md(path: Path, ideas: list[dict[str, Any]], xref: dict[str, Any], states: dict[str, str] | None = None) -> None:
     idea_to_posts = xref.get("idea_to_posts", {}) if xref else {}
     rows = []
     for i in ideas:
@@ -209,8 +211,8 @@ def write_ideas_md(path: Path, ideas: list[dict[str, Any]], xref: dict[str, Any]
         docs = [s.get("doc", "") for s in (i.get("sources", []) or []) if isinstance(s, dict)]
         docs = [d for d in docs if d]
         posts = idea_to_posts.get(iid, [])
-        rows.append([iid, i.get("title", ""), i.get("status", ""), ", ".join(i.get("tags", []) or []), ", ".join(sorted(set(docs))), ", ".join(posts), i.get("path", "")])
-    table = md_table(["id", "title", "status", "tags", "source_docs", "blog_posts", "path"], rows)
+        rows.append([iid, i.get("title", ""), i.get("status", ""), (states or {}).get(iid, "unresolved"), ", ".join(i.get("tags", []) or []), ", ".join(sorted(set(docs))), ", ".join(posts), i.get("path", "")])
+    table = md_table(["id", "title", "status", "support", "tags", "source_docs", "blog_posts", "path"], rows)
     path.write_text("# Ideas\n\n" + table, encoding="utf-8")
 
 
@@ -271,7 +273,21 @@ def write_unused_ideas_md(path: Path, ideas: list[dict[str, Any]], xref: dict[st
     path.write_text("# Unused ideas (computed)\n\n" + table, encoding="utf-8")
 
 
-def run(repo_root: Path) -> None:
+def write_evidence_md(path: Path, certificate: dict[str, Any]) -> None:
+    rows = [
+        [lit, str(e["rank"]), e.get("rule", "(attested root)"), ", ".join(e.get("premises", []))]
+        for lit, e in certificate["support"].items()
+    ]
+    inactive = [[p["idea"], p["kind"], p["ref"], p["reason"]] for p in certificate["inactive"]]
+    path.write_text(
+        "# Evidence support\n\n" + md_table(["literal", "rank", "rule", "premises"], rows)
+        + "\n## Inactive attestations and derivations\n\n" + md_table(["idea", "kind", "entry", "reason"], inactive),
+        encoding="utf-8",
+    )
+
+
+def run(repo_root: Path) -> list[str]:
+    """Regenerate the catalog; return the changes in evidence support."""
     documents = scan_documents(repo_root)
     ideas = scan_ideas(repo_root)
     projects = scan_projects(repo_root)
@@ -287,7 +303,14 @@ def run(repo_root: Path) -> None:
 
     # Markdown tables
     write_documents_md(repo_root / "catalog" / "documents.md", documents)
-    write_ideas_md(repo_root / "catalog" / "ideas.md", ideas, xref)
+    # Support is rebuilt from the active roots on every run.
+    previous = read_certificate(repo_root)
+    certificate = build_certificate(load_catalog(repo_root))
+    write_yaml(repo_root / CERTIFICATE_FILE, certificate)
+    write_evidence_md(repo_root / "catalog" / "evidence.md", certificate)
+
+    write_ideas_md(repo_root / "catalog" / "ideas.md", ideas, xref, certificate["states"])
     write_projects_md(repo_root / "catalog" / "projects.md", projects)
     write_kanban_md(repo_root / "catalog" / "kanban.md", projects)
     write_unused_ideas_md(repo_root / "catalog" / "unused-ideas.md", ideas, xref)
+    return diff_states(previous, certificate)

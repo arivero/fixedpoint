@@ -1,0 +1,4 @@
+# Review/checker policies under which attestations and derivations are admitted.
+# An entry in an idea card is active only if its `policy` is a key listed here.
+policies:
+  owner-review: The repository owner has read the bound source or argument and accepts the entry.

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .evidence import STRUCTURAL_REASONS, load_catalog
 from .frontmatter import load_markdown, FrontmatterError
 from .indexer import scan_documents, scan_ideas, scan_projects, scan_posts
 
@@ -16,6 +17,17 @@ ALLOWED_PROJECT_STATUS = {"backlog", "active", "paused", "done"}
 
 def _err(path: str, msg: str) -> str:
     return f"{path}: {msg}"
+
+def _evidence_findings(repo_root: Path, structural: bool) -> list[str]:
+    return [
+        _err(f"idea {p['idea']}", f"{p['kind']} {p['ref']}: {p['reason']}")
+        for p in load_catalog(repo_root).problems
+        if (p["reason"] in STRUCTURAL_REASONS) == structural
+    ]
+
+def lint_warnings(repo_root: Path) -> list[str]:
+    """Stale, withdrawn or unadmitted evidence: excluded from support, not an error."""
+    return _evidence_findings(repo_root, structural=False)
 
 def lint(repo_root: Path) -> list[str]:
     errors: list[str] = []
@@ -111,5 +123,7 @@ def lint(repo_root: Path) -> list[str]:
         for did in post.get("doc_ids", []) or []:
             if did not in doc_ids:
                 errors.append(_err(p, f"post references unknown doc id: {did}"))
+
+    errors.extend(_evidence_findings(repo_root, structural=True))
 
     return errors

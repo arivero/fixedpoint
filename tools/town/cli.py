@@ -7,10 +7,13 @@ from .ids import new_id
 from .ingest import ingest
 from .indexer import run as run_indexer
 from .export_site import run as run_export
-from .linting import lint as run_lint
+from .linting import lint as run_lint, lint_warnings
+from .evidence import build_certificate, describe, file_hash, load_catalog, read_certificate
+from .evidence_check import check as check_certificate
 from .scaffold import new_idea, new_project, new_notebook, new_blackboard
 from .idea_mining import mine_ideas
 from .blog_draft import draft_post
+from .frontmatter import load_markdown
 from .archive import archive_markdown_as_document
 from .queue import process_librarian_queue
 from .issue import parse_issue_template
@@ -43,6 +46,11 @@ def cmd_ingest(args: argparse.Namespace) -> int:
 def cmd_lint(args: argparse.Namespace) -> int:
     root = repo_root_from_here()
     errs = run_lint(root)
+    warnings = lint_warnings(root)
+    if warnings:
+        print("Evidence warnings:\n")
+        for w in warnings:
+            print("- " + w)
     if errs:
         print("Lint errors:\n")
         for e in errs:
@@ -53,8 +61,34 @@ def cmd_lint(args: argparse.Namespace) -> int:
 
 def cmd_index(args: argparse.Namespace) -> int:
     root = repo_root_from_here()
-    run_indexer(root)
+    for change in run_indexer(root):
+        print(change)
     print("catalog updated")
+    return 0
+
+def cmd_check_evidence(args: argparse.Namespace) -> int:
+    root = repo_root_from_here()
+    errs = check_certificate(root, read_certificate(root))
+    for e in errs:
+        print("- " + e)
+    if errs:
+        return 2
+    print("certificate OK")
+    return 0
+
+def cmd_hash(args: argparse.Namespace) -> int:
+    root = repo_root_from_here()
+    if args.idea:
+        claims = load_catalog(root).claims
+        if not claims.get(args.idea):
+            print(f"no unique idea card with a statement: {args.idea}")
+            return 2
+        print(claims[args.idea])
+    elif (root / args.file).is_file():
+        print(file_hash(root / args.file))
+    else:
+        print(f"no such file: {args.file}")
+        return 2
     return 0
 
 def cmd_export_site(args: argparse.Namespace) -> int:
@@ -106,6 +140,9 @@ def cmd_draft_post(args: argparse.Namespace) -> int:
         doc_ids=args.doc_ids,
     )
     print(str(out.relative_to(root)))
+    certificate = build_certificate(load_catalog(root))
+    for iid in load_markdown(out)[0]["idea_ids"]:
+        print(f"support {iid}: {describe(certificate, iid)}")
     return 0
 
 def cmd_parse_issue(args: argparse.Namespace) -> int:
@@ -165,6 +202,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("index", help="Regenerate catalog indexes")
     sp.set_defaults(func=cmd_index)
+
+    sp = sub.add_parser("check-evidence", help="Verify catalog/evidence.yml with the independent checker")
+    sp.set_defaults(func=cmd_check_evidence)
+
+    sp = sub.add_parser("hash", help="Print the hash to record in an attestation or derivation")
+    group = sp.add_mutually_exclusive_group(required=True)
+    group.add_argument("--idea", help="claim hash of an idea statement")
+    group.add_argument("--file", help="content hash of a repository file")
+    sp.set_defaults(func=cmd_hash)
 
     sp = sub.add_parser("export-site", help="Export catalog pages into site/")
     sp.set_defaults(func=cmd_export_site)

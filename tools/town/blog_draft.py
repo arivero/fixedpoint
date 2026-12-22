@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .evidence import build_certificate, describe, load_catalog
 from .frontmatter import load_markdown, save_markdown
 from .llm import LLMClient
 from .text import slugify
@@ -35,6 +36,7 @@ def draft_post(
 
     # Load idea content for context.
     idea_blobs: list[str] = []
+    certificate = build_certificate(load_catalog(repo_root))
     for iid in idea_ids:
         p = repo_root / "ideas" / f"{iid}.md"
         if not p.exists():
@@ -42,7 +44,8 @@ def draft_post(
         meta, body = load_markdown(p)
         title = (meta or {}).get("title", "")
         sources = (meta or {}).get("sources", [])
-        idea_blobs.append(f"IDEA {iid}: {title}\nSOURCES: {sources}\n{body}")
+        support = describe(certificate, iid)
+        idea_blobs.append(f"IDEA {iid}: {title}\nSUPPORT: {support}\nSOURCES: {sources}\n{body}")
 
     # Load doc metadata for context.
     doc_blobs: list[str] = []
@@ -68,6 +71,7 @@ Requirements:
 - Use precise technical language, but provide intuition.
 - Cite sources by referencing idea IDs and doc IDs inline, e.g. (idea_YYYYMMDD_xxxxxxxx, doc_YYYYMMDD_xxxxxxxx).
 - Do NOT include long verbatim excerpts from reference-only sources. Prefer paraphrase + citation.
+- Each idea has a SUPPORT state. Citing an ID gives a claim no support: present unresolved claims as open, and report contrary or disputed evidence as such.
 - Include a short 'Further reading' section listing doc IDs/DOIs/URLs.
 """
 
