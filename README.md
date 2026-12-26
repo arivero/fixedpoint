@@ -49,6 +49,8 @@ See `AGENTS.md` for the rules agents must follow in this repo.
 
 `townctl.py index` computes which idea claims have a finite derivation from attested evidence, so circular support counts for nothing ([derivation and format](docs/evidence.md)). The mathematics is standard (Horn-clause least fixed points, delete-and-rederive view maintenance); the file format, hash bindings and certificate checker are specific to this repository; code and text are unreviewed.
 
+Run `python3 tools/replay_physics.py` for the [offline physics pilot](docs/physics-replay.md) on inverse Yukawas and staggered string breaking.
+
 Tests: `cd tools && python -m unittest discover -s tests -t .`
 
 ## Quick start (local)
