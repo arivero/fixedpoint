@@ -104,7 +104,7 @@ def scan_projects(repo_root: Path) -> list[dict[str, Any]]:
                 "updated": meta.get("updated", ""),
                 "status": meta.get("status", ""),
                 "tags": meta.get("tags", []) or [],
-                "idea_ids": meta.get("idea_ids", []) or [],
+                "idea_ids": meta.get("idea_ids"),
                 "issues": meta.get("issues", []) or [],
                 "path": str(proj_md.relative_to(repo_root)),
             }

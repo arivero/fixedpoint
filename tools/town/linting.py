@@ -100,13 +100,16 @@ def lint(repo_root: Path) -> list[str]:
     for pr in projects:
         p = pr.get("path", "")
         for f in REQUIRED_PROJECT_FIELDS:
+            # The project template starts in backlog with an empty list.
+            if f == "idea_ids" and pr.get("status") == "backlog" and pr.get(f) == []:
+                continue
             if pr.get(f) in (None, "", []):
                 errors.append(_err(p, f"missing required field {f}"))
         st = pr.get("status", "")
         if st and st not in ALLOWED_PROJECT_STATUS:
             errors.append(_err(p, f"invalid status {st} (allowed: {sorted(ALLOWED_PROJECT_STATUS)})"))
 
-        iids = pr.get("idea_ids", []) or []
+        iids = pr.get("idea_ids", [])
         if not isinstance(iids, list):
             errors.append(_err(p, "idea_ids must be a list"))
             continue

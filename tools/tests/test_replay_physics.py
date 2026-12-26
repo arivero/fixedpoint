@@ -1,14 +1,19 @@
 """Cross-repository acceptance checks, using only committed local metadata."""
+from copy import deepcopy
 import unittest
 
 from replay_physics import read, replay
 
 
 class PhysicsReplay(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fixture = read()
+        cls.base = replay(cls.fixture)
+        cls.initial = cls.base[1]["support"]
+
     def setUp(self):
-        self.data = read()
-        self.base = replay(self.data)
-        self.initial = self.base[1]["support"]
+        self.data = deepcopy(self.fixture)
 
     def lost(self, *withdrawn):
         _, cert = replay(self.data, withdrawn, self.base)
